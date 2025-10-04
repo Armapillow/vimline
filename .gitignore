@@ -1,0 +1,8 @@
+main
+build/
+*.o
+*~
+*.swp
+*.txt
+*.in
+*.out
