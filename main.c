@@ -15,6 +15,8 @@ static int line_len   = 0;
 static int prompt_len = 0;
 static int cursor_pos = 0;
 
+const char *cursor_bar   = "\033[6 q";
+
 static struct termios orig_term;
 void enable_raw(void)
 {
@@ -70,7 +72,7 @@ void vl_show(void)
 
     // move cursor
     char seq[32];
-    snprintf(seq, sizeof(seq), "\r\x1b[%dC", cursor_pos);
+    snprintf(seq, sizeof(seq), "\r\x1b[%dC%s", cursor_pos, cursor_bar);
     vl_puts(seq);
 
     vl_flush();
@@ -93,10 +95,21 @@ char *readline(const char *prompt)
             vl_putc('\n');
             vl_flush();
             break;
+        } else if (c == '\b' || c == 127) {
+            if (cursor_pos > prompt_len) {
+                memmove(/*dest=*/&line_buffer[cursor_pos-1],
+                        /* src=*/&line_buffer[cursor_pos],
+                        /*   n=*/line_len - cursor_pos);
+                line_len--;
+                cursor_pos--;
+            }
+        } else {
+            memmove(&line_buffer[cursor_pos+1],
+                    &line_buffer[cursor_pos],
+                    line_len - cursor_pos);
+            line_buffer[cursor_pos++] = c;
+            line_len++;
         }
-
-        line_buffer[cursor_pos++] = c;
-        line_len++;
 
         vl_show();
     }
