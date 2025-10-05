@@ -1,6 +1,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
+#include <assert.h>
+#include <ctype.h>
 
 #include <unistd.h>
 #include <termios.h>
@@ -15,7 +17,18 @@ static int line_len   = 0;
 static int prompt_len = 0;
 static int cursor_pos = 0;
 
-const char *cursor_bar   = "\033[6 q";
+const char *vl_cursor_bar   = "\033[6 q";
+const char *vl_cursor_block = "\033[2 q";
+
+typedef enum {
+    INSERT = 0,
+    NORMAL,
+} vl_mode_t;
+
+vl_mode_t vl_mode = INSERT;
+
+void vl_handle_insert(char c);
+void vl_handle_normal(char c);
 
 static struct termios orig_term;
 void enable_raw(void)
@@ -72,10 +85,71 @@ void vl_show(void)
 
     // move cursor
     char seq[32];
-    snprintf(seq, sizeof(seq), "\r\x1b[%dC%s", cursor_pos, cursor_bar);
+    const char *cursor = vl_mode == INSERT ? vl_cursor_bar : vl_cursor_block;
+    snprintf(seq, sizeof(seq), "\r\x1b[%dC%s", cursor_pos, cursor);
     vl_puts(seq);
 
     vl_flush();
+}
+
+void vl_handle_insert(char c)
+{
+   if (c == '\033') {
+       vl_mode = NORMAL;
+       if (cursor_pos > prompt_len)
+           cursor_pos--;
+   } else if (c == '\b' || c == 127) {
+       if (cursor_pos > prompt_len) {
+           memmove(/*dest=*/&line_buffer[cursor_pos-1],
+                   /* src=*/&line_buffer[cursor_pos],
+                   /*   n=*/line_len - cursor_pos);
+           line_len--;
+           cursor_pos--;
+       }
+   } else {
+       memmove(&line_buffer[cursor_pos+1],
+               &line_buffer[cursor_pos],
+               line_len - cursor_pos);
+       line_buffer[cursor_pos++] = c;
+       line_len++;
+   }
+}
+
+void vl_handle_normal(char c)
+{
+    switch (c) {
+        case 'a':
+            if (cursor_pos > 0 && cursor_pos < line_len)
+                cursor_pos++;
+            // fallthrough
+        case 'i':
+            vl_mode = INSERT;
+            break;
+        case 'h':
+            if (cursor_pos > prompt_len) cursor_pos--;
+            break;
+        case 'l':
+            if (cursor_pos < line_len-1) cursor_pos++;
+            break;
+        case '0':
+            cursor_pos = prompt_len;
+            break;
+        case '$':
+            cursor_pos = line_len-1;
+            break;
+        case 'w':
+            // abcde abcde
+            // ^.....^...^
+            while (cursor_pos < line_len-1 && !isspace(line_buffer[cursor_pos])) cursor_pos++;
+            while (cursor_pos < line_len-1 &&  isspace(line_buffer[cursor_pos])) cursor_pos++;
+            break;
+        case 'b':
+            // abcde abcde
+            //      .^
+            while (cursor_pos > prompt_len &&  isspace(line_buffer[cursor_pos-1])) cursor_pos--;
+            while (cursor_pos > prompt_len && !isspace(line_buffer[cursor_pos-1])) cursor_pos--;
+            break;
+    }
 }
 
 char *readline(const char *prompt)
@@ -95,20 +169,15 @@ char *readline(const char *prompt)
             vl_putc('\n');
             vl_flush();
             break;
-        } else if (c == '\b' || c == 127) {
-            if (cursor_pos > prompt_len) {
-                memmove(/*dest=*/&line_buffer[cursor_pos-1],
-                        /* src=*/&line_buffer[cursor_pos],
-                        /*   n=*/line_len - cursor_pos);
-                line_len--;
-                cursor_pos--;
-            }
-        } else {
-            memmove(&line_buffer[cursor_pos+1],
-                    &line_buffer[cursor_pos],
-                    line_len - cursor_pos);
-            line_buffer[cursor_pos++] = c;
-            line_len++;
+        }
+
+        switch (vl_mode) {
+            case INSERT: vl_handle_insert(c);
+                break;
+            case NORMAL: vl_handle_normal(c);
+                break;
+            default:
+                assert(0 && "Unreachable");
         }
 
         vl_show();
