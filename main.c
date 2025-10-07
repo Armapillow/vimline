@@ -30,6 +30,11 @@ vl_mode_t vl_mode = INSERT;
 void vl_handle_insert(char c);
 void vl_handle_normal(char c);
 
+bool is_word_ch(char c)
+{
+    return isalpha(c) || isdigit(c) || (c == '_');
+}
+
 static struct termios orig_term;
 void enable_raw(void)
 {
@@ -134,16 +139,51 @@ void vl_handle_normal(char c)
         case '0':
             cursor_pos = prompt_len;
             break;
+        case '_':
+            cursor_pos = prompt_len;
+            while (isspace(line_buffer[cursor_pos])) cursor_pos++;
+            break;
         case '$':
             cursor_pos = line_len-1;
             break;
-        case 'w':
+        case 'W':
             // abcde abcde
             // ^.....^...^
             while (cursor_pos < line_len-1 && !isspace(line_buffer[cursor_pos])) cursor_pos++;
             while (cursor_pos < line_len-1 &&  isspace(line_buffer[cursor_pos])) cursor_pos++;
             break;
+        case 'w':
+            // w_oord; w_w_98
+            // ^.....^.^
+            // TODO: can this part be fixed, so that it doesn't require `line_len-1
+            if (cursor_pos < line_len-1) {
+                if (is_word_ch(line_buffer[cursor_pos]))
+                    while (is_word_ch(line_buffer[cursor_pos]) && cursor_pos < line_len-1)
+                        cursor_pos++;
+                else
+                    while (!is_word_ch(line_buffer[cursor_pos]) &&
+                           !isspace(line_buffer[cursor_pos]) && cursor_pos < line_len-1)
+                        cursor_pos++;
+
+                while (isspace(line_buffer[cursor_pos]) && cursor_pos < line_len-1)
+                    cursor_pos++;
+            }
+            break;
         case 'b':
+            if (cursor_pos > prompt_len) {
+                while (isspace(line_buffer[cursor_pos-1]))
+                    cursor_pos--;
+
+                if (is_word_ch(line_buffer[cursor_pos-1]))
+                    while (cursor_pos > prompt_len && is_word_ch(line_buffer[cursor_pos-1]))
+                        cursor_pos--;
+                else
+                    while (cursor_pos > prompt_len && !is_word_ch(line_buffer[cursor_pos-1])
+                            && !isspace(line_buffer[cursor_pos-1]))
+                        cursor_pos--;
+            }
+            break;
+        case 'B':
             // abcde abcde
             //      .^
             while (cursor_pos > prompt_len &&  isspace(line_buffer[cursor_pos-1])) cursor_pos--;
