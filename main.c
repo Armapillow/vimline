@@ -13,9 +13,9 @@ static char   line_buffer[VL_SIZE]; // prompt + input
 static char output_buffer[VL_SIZE];
 
 static int out_len    = 0;
-static int line_len   = 0;
-static int prompt_len = 0;
-static int cursor_pos = 0;
+static int line_len   = 0; // TODO: rename: rl_end
+static int prompt_len = 0; // TODO: rename: vl_prompt_length
+static int cursor_pos = 0; // TODO: rename: vl_point
 
 const char *vl_cursor_bar   = "\033[6 q";
 const char *vl_cursor_block = "\033[2 q";
@@ -288,5 +288,14 @@ int main(void)
     return 0;
 }
 /*
- * TODO: ....
+ * TODO: instead of using prompt length as the starting point,
+ *       print prompt just it the output buffer and set cursor
+ *       pos and line len as 0 at the beginning
+ *
+ * TODO: There is a lot of the same code for 'w', 'W', 'E', 'B',
+ *       'b' refactor it out, sample: next_word, prev_word etc.
+ *
+ * TODO: Support for 'e', ';' and '.'
+ *
+ * TODO: Add support for utf8
  */
