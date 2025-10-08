@@ -189,6 +189,58 @@ void vl_handle_normal(char c)
             while (cursor_pos > prompt_len &&  isspace(line_buffer[cursor_pos-1])) cursor_pos--;
             while (cursor_pos > prompt_len && !isspace(line_buffer[cursor_pos-1])) cursor_pos--;
             break;
+        case 'E':
+            // abcde abcde beef
+            // ^...^  or  ^...^
+            while (cursor_pos < line_len-1 &&  isspace(line_buffer[cursor_pos+1])) cursor_pos++;
+            while (cursor_pos < line_len-1 && !isspace(line_buffer[cursor_pos+1])) cursor_pos++;
+            break;
+        case 'f':
+            c = vl_getc();
+
+            if (cursor_pos < line_len-1) {
+                // foo, bar, tool, small!
+                // ^  ^    ^     ^       l
+                //               p
+                //               s      ^
+                // find: ',' -> '!'
+                int pos   = cursor_pos;
+                int saved = cursor_pos;
+                bool matched = false;
+                pos += 1; // skip char under the cursor
+                while (pos < line_len) {
+                    if (c == line_buffer[pos]) {
+                        matched = true;
+                        break;
+                    }
+                    pos++;
+                }
+
+                if (matched)
+                    cursor_pos = pos;
+                else
+                    cursor_pos = saved;
+            }
+            break;
+        case 'F':
+            c = vl_getc();
+            if (cursor_pos > prompt_len) {
+                int saved = cursor_pos;
+                int pos = cursor_pos-1; // skip character under the cursor
+                bool matched = false;
+                while (pos > prompt_len-1) {
+                    if (line_buffer[pos] == c) {
+                        matched = true;
+                        break;
+                    }
+                    pos--;
+                }
+                if (matched)
+                    cursor_pos = pos;
+                else
+                    cursor_pos = saved;
+            }
+            break;
     }
 }
 
