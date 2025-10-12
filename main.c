@@ -192,6 +192,22 @@ void vl_handle_normal(char c)
             while (cursor_pos > 0 &&  isspace(line_buffer[cursor_pos-1])) cursor_pos--;
             while (cursor_pos > 0 && !isspace(line_buffer[cursor_pos-1])) cursor_pos--;
             break;
+        case 'e':
+            // abcdef -> abcdef
+            // ^              ^
+            if (cursor_pos < line_len-1) {
+                while (cursor_pos < line_len-1 && isspace(line_buffer[cursor_pos+1]))
+                    cursor_pos++;
+
+                if (is_word_ch(line_buffer[cursor_pos+1]))
+                    while (cursor_pos < line_len-1 && is_word_ch(line_buffer[cursor_pos+1]))
+                        cursor_pos++;
+                else
+                    while (cursor_pos < line_len-1 && !is_word_ch(line_buffer[cursor_pos+1])
+                            && !isspace(line_buffer[cursor_pos+1]))
+                        cursor_pos++;
+            }
+            break;
         case 'E':
             // abcde abcde beef
             // ^...^  or  ^...^
@@ -244,6 +260,31 @@ void vl_handle_normal(char c)
                     cursor_pos = saved;
             }
             break;
+        case 'X': {
+            if (cursor_pos > 0) {
+                memmove(/*dest=*/&line_buffer[cursor_pos-1],
+                        /* src=*/&line_buffer[cursor_pos],
+                        /*   n=*/line_len - cursor_pos);
+                line_len--;
+                cursor_pos--;
+            }
+        }
+            break;
+        case 'x':
+            // should work like this
+            // abcde$ -> abcd$ -> abc$
+            //     ^        ^       ^
+            if (cursor_pos >= 0 && cursor_pos < line_len) {
+                memmove(/*dest=*/&line_buffer[cursor_pos],
+                        /* src=*/&line_buffer[cursor_pos+1],
+                        /*   n=*/line_len - cursor_pos);
+                line_len--;
+                if (cursor_pos == line_len)
+                    cursor_pos--;
+                if (cursor_pos < 0)
+                    cursor_pos = 0;
+            }
+            break;
     }
 }
 
@@ -293,7 +334,7 @@ int main(void)
  * TODO: There is a lot of the same code for 'w', 'W', 'E', 'B',
  *       'b' refactor it out, sample: next_word, prev_word etc.
  *
- * TODO: Support for 'e', ';' and '.'
+ * TODO: Support for ';' and '.'
  *
  * TODO: Add support for utf8
  */
