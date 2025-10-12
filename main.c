@@ -27,6 +27,11 @@ typedef enum {
     NORMAL,
 } vl_mode_t;
 
+typedef enum {
+    LEFT  = -1,
+    RIGHT = 1,
+} vl_direction;
+
 vl_mode_t vl_mode = INSERT;
 
 char vl_getc(void);
@@ -38,6 +43,11 @@ void vl_putc(const char c);
 void vl_puts(const char *s);
 void vl_handle_insert(char c);
 void vl_handle_normal(char c);
+
+// Search: 'f' and 'F'
+static char         _vl_last_searched_char = '\0';
+static void         _vl_find_next_char(int direction, char c);
+static vl_direction _vl_last_searched_direction = 0;
 
 bool is_word_ch(char c)
 {
@@ -147,6 +157,31 @@ void vl_handle_insert(char c)
    }
 }
 
+static void _vl_find_next_char(int direction, char c)
+/* direction: -1 for F, 1 for f */
+{
+    int pos   = vl_point;
+    int saved = vl_point;
+    bool matched = false;
+    pos += direction; // skip char under the cursor
+
+    if (vl_point > 0 || vl_point < vl_end-1) {
+        while (pos >= 0 && pos < vl_end) {
+            if (c == vl_line_buffer[pos]) {
+                matched = true;
+                break;
+            }
+            pos += direction;
+        }
+    }
+
+
+    if (matched)
+        vl_point = pos;
+    else
+        vl_point = saved;
+}
+
 void vl_handle_normal(char c)
 {
     switch (c) {
@@ -239,50 +274,23 @@ void vl_handle_normal(char c)
             while (vl_point < vl_end-1 && !isspace(vl_line_buffer[vl_point+1])) vl_point++;
             break;
         case 'f':
+            // foo, bar, tool, small!
+            // ^  ^    ^     ^       l
+            //               p
+            //               s      ^
+            // find: ',' -> '!'
             c = vl_getc();
+            _vl_last_searched_char = c;
+            _vl_last_searched_direction = RIGHT;
 
-            if (vl_point < vl_end-1) {
-                // foo, bar, tool, small!
-                // ^  ^    ^     ^       l
-                //               p
-                //               s      ^
-                // find: ',' -> '!'
-                int pos   = vl_point;
-                int saved = vl_point;
-                bool matched = false;
-                pos += 1; // skip char under the cursor
-                while (pos < vl_end) {
-                    if (c == vl_line_buffer[pos]) {
-                        matched = true;
-                        break;
-                    }
-                    pos++;
-                }
-
-                if (matched)
-                    vl_point = pos;
-                else
-                    vl_point = saved;
-            }
+            _vl_find_next_char(RIGHT, c);
             break;
         case 'F':
             c = vl_getc();
-            if (vl_point > 0) {
-                int saved = vl_point;
-                int pos = vl_point-1; // skip character under the cursor
-                bool matched = false;
-                while (pos >= 0) {
-                    if (vl_line_buffer[pos] == c) {
-                        matched = true;
-                        break;
-                    }
-                    pos--;
-                }
-                if (matched)
-                    vl_point = pos;
-                else
-                    vl_point = saved;
-            }
+            _vl_last_searched_char = c;
+            _vl_last_searched_direction = LEFT;
+
+            _vl_find_next_char(LEFT, c);
             break;
         case 'X': {
             if (vl_point > 0) {
@@ -308,6 +316,10 @@ void vl_handle_normal(char c)
                 if (vl_point < 0)
                     vl_point = 0;
             }
+            break;
+        case ';':
+            if (_vl_last_searched_direction != '\0')
+                _vl_find_next_char(_vl_last_searched_direction, _vl_last_searched_char);
             break;
     }
 }
@@ -351,7 +363,7 @@ int main(void)
  * TODO: There is a lot of the same code for 'w', 'W', 'E', 'B',
  *       'b' refactor it out, sample: next_word, prev_word etc.
  *
- * TODO: Support for ';' and '.'
+ * TODO: Support for '.'
  *
  * TODO: Add support for utf8
  */
