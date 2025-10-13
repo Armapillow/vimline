@@ -363,7 +363,20 @@ int main(void)
  * TODO: There is a lot of the same code for 'w', 'W', 'E', 'B',
  *       'b' refactor it out, sample: next_word, prev_word etc.
  *
+ * TODO: Make vl_line_buffer and vl_out_buffer size not fixed,
+ *       use malloc, and realloc.
+ *
+ * TODO: Replace command 'r' and 'R'
+ *
+ * TODO: Delete command, 'd' and "d$"
+ *
+ * TODO: Undo buffer
+ *
  * TODO: Support for '.'
  *
  * TODO: Add support for utf8
+ *
+ * TODO: Support for numbers
+ *
+ * TODO: Motions: 'a', 'i', '$' etc. for 'd', 'c' etc.
  */
