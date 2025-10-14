@@ -49,6 +49,17 @@ static char         _vl_last_searched_char = '\0';
 static void         _vl_find_next_char(int direction, char c);
 static vl_direction _vl_last_searched_direction = 0;
 
+// Forward and backward movement ('w', 'W', 'b', 'e', 'E')
+// TODO: maybe return value:
+//       for example: "cw" -> pos = _vl_move_fword();
+//       delete from vl_point to pos
+static void _vl_move_fWORD(void);
+static void _vl_move_fword(void);
+static void _vl_move_bword(void);
+static void _vl_move_bWORD(void);
+static void _vl_move_eword(void);
+static void _vl_move_eWORD(void);
+
 bool is_word_ch(char c)
 {
     return isalpha(c) || isdigit(c) || (c == '_');
@@ -182,6 +193,83 @@ static void _vl_find_next_char(int direction, char c)
         vl_point = saved;
 }
 
+static void _vl_move_fWORD(void)
+{
+    // abcde abcde
+    // ^.....^...^
+    while (vl_point < vl_end-1 && !isspace(vl_line_buffer[vl_point])) vl_point++;
+    while (vl_point < vl_end-1 &&  isspace(vl_line_buffer[vl_point])) vl_point++;
+}
+
+static void _vl_move_fword(void)
+{
+    // w_oord; w_w_98
+    // ^.....^.^
+    // TODO: can this part be fixed, so that it doesn't require `vl_end-1
+    if (vl_point < vl_end-1) {
+        if (is_word_ch(vl_line_buffer[vl_point]))
+            while (is_word_ch(vl_line_buffer[vl_point]) && vl_point < vl_end-1)
+                vl_point++;
+        else
+            while (!is_word_ch(vl_line_buffer[vl_point]) &&
+                    !isspace(vl_line_buffer[vl_point]) && vl_point < vl_end-1)
+                vl_point++;
+
+        while (isspace(vl_line_buffer[vl_point]) && vl_point < vl_end-1)
+            vl_point++;
+    }
+}
+
+static void _vl_move_bword(void)
+{
+    if (vl_point > 0) {
+        while (isspace(vl_line_buffer[vl_point-1]))
+            vl_point--;
+
+        if (is_word_ch(vl_line_buffer[vl_point-1]))
+            while (vl_point > 0 && is_word_ch(vl_line_buffer[vl_point-1]))
+                vl_point--;
+        else
+            while (vl_point > 0 && !is_word_ch(vl_line_buffer[vl_point-1])
+                    && !isspace(vl_line_buffer[vl_point-1]))
+                vl_point--;
+    }
+}
+
+static void _vl_move_eword(void)
+{
+    // abcdef -> abcdef
+    // ^              ^
+    if (vl_point < vl_end-1) {
+        while (vl_point < vl_end-1 && isspace(vl_line_buffer[vl_point+1]))
+            vl_point++;
+
+        if (is_word_ch(vl_line_buffer[vl_point+1]))
+            while (vl_point < vl_end-1 && is_word_ch(vl_line_buffer[vl_point+1]))
+                vl_point++;
+        else
+            while (vl_point < vl_end-1 && !is_word_ch(vl_line_buffer[vl_point+1])
+                    && !isspace(vl_line_buffer[vl_point+1]))
+                vl_point++;
+    }
+}
+
+static void _vl_move_eWORD(void)
+{
+    // abcde abcde beef
+    // ^...^  or  ^...^
+    while (vl_point < vl_end-1 &&  isspace(vl_line_buffer[vl_point+1])) vl_point++;
+    while (vl_point < vl_end-1 && !isspace(vl_line_buffer[vl_point+1])) vl_point++;
+}
+
+static void _vl_move_bWORD(void)
+{
+    // abcde abcde
+    //      .^
+    while (vl_point > 0 &&  isspace(vl_line_buffer[vl_point-1])) vl_point--;
+    while (vl_point > 0 && !isspace(vl_line_buffer[vl_point-1])) vl_point--;
+}
+
 void vl_handle_normal(char c)
 {
     switch (c) {
@@ -208,70 +296,17 @@ void vl_handle_normal(char c)
         case '$':
             vl_point = vl_end-1;
             break;
-        case 'W':
-            // abcde abcde
-            // ^.....^...^
-            while (vl_point < vl_end-1 && !isspace(vl_line_buffer[vl_point])) vl_point++;
-            while (vl_point < vl_end-1 &&  isspace(vl_line_buffer[vl_point])) vl_point++;
+        case 'W': _vl_move_fWORD();
             break;
-        case 'w':
-            // w_oord; w_w_98
-            // ^.....^.^
-            // TODO: can this part be fixed, so that it doesn't require `vl_end-1
-            if (vl_point < vl_end-1) {
-                if (is_word_ch(vl_line_buffer[vl_point]))
-                    while (is_word_ch(vl_line_buffer[vl_point]) && vl_point < vl_end-1)
-                        vl_point++;
-                else
-                    while (!is_word_ch(vl_line_buffer[vl_point]) &&
-                           !isspace(vl_line_buffer[vl_point]) && vl_point < vl_end-1)
-                        vl_point++;
-
-                while (isspace(vl_line_buffer[vl_point]) && vl_point < vl_end-1)
-                    vl_point++;
-            }
+        case 'w': _vl_move_fword();
             break;
-        case 'b':
-            if (vl_point > 0) {
-                while (isspace(vl_line_buffer[vl_point-1]))
-                    vl_point--;
-
-                if (is_word_ch(vl_line_buffer[vl_point-1]))
-                    while (vl_point > 0 && is_word_ch(vl_line_buffer[vl_point-1]))
-                        vl_point--;
-                else
-                    while (vl_point > 0 && !is_word_ch(vl_line_buffer[vl_point-1])
-                            && !isspace(vl_line_buffer[vl_point-1]))
-                        vl_point--;
-            }
+        case 'b': _vl_move_bword();
             break;
-        case 'B':
-            // abcde abcde
-            //      .^
-            while (vl_point > 0 &&  isspace(vl_line_buffer[vl_point-1])) vl_point--;
-            while (vl_point > 0 && !isspace(vl_line_buffer[vl_point-1])) vl_point--;
+        case 'B': _vl_move_bWORD();
             break;
-        case 'e':
-            // abcdef -> abcdef
-            // ^              ^
-            if (vl_point < vl_end-1) {
-                while (vl_point < vl_end-1 && isspace(vl_line_buffer[vl_point+1]))
-                    vl_point++;
-
-                if (is_word_ch(vl_line_buffer[vl_point+1]))
-                    while (vl_point < vl_end-1 && is_word_ch(vl_line_buffer[vl_point+1]))
-                        vl_point++;
-                else
-                    while (vl_point < vl_end-1 && !is_word_ch(vl_line_buffer[vl_point+1])
-                            && !isspace(vl_line_buffer[vl_point+1]))
-                        vl_point++;
-            }
+        case 'e': _vl_move_eword();
             break;
-        case 'E':
-            // abcde abcde beef
-            // ^...^  or  ^...^
-            while (vl_point < vl_end-1 &&  isspace(vl_line_buffer[vl_point+1])) vl_point++;
-            while (vl_point < vl_end-1 && !isspace(vl_line_buffer[vl_point+1])) vl_point++;
+        case 'E': _vl_move_eWORD();
             break;
         case 'f':
             // foo, bar, tool, small!
