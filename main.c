@@ -379,4 +379,6 @@ int main(void)
  * TODO: Support for numbers
  *
  * TODO: Motions: 'a', 'i', '$' etc. for 'd', 'c' etc.
+ *
+ * TODO: Tab is not wokring correctly in insert mode.
  */
