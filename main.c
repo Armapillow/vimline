@@ -186,7 +186,7 @@ void vl_handle_normal(char c)
 {
     switch (c) {
         case 'a':
-            if (vl_point > 0 && vl_point < vl_end)
+            if (vl_point >= 0 && vl_point < vl_end)
                 vl_point++;
             // fallthrough
         case 'i':
