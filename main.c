@@ -345,8 +345,12 @@ void vl_handle_normal(char c)
             _vl_find_next_char(LEFT, c);
             break;
         case ';':
-            if (_vl_last_searched_direction != '\0')
-                _vl_find_next_char(_vl_last_searched_direction, _vl_last_searched_char);
+        case ',':
+            if (_vl_last_searched_direction != '\0') {
+                vl_direction dir = (c == ';') ?  _vl_last_searched_direction
+                                              : -_vl_last_searched_direction;
+                _vl_find_next_char(dir, _vl_last_searched_char);
+            }
             break;
 
 
