@@ -60,6 +60,12 @@ static void _vl_move_bWORD(void);
 static void _vl_move_eword(void);
 static void _vl_move_eWORD(void);
 
+// Delete operations
+// TODO: maybe we should have one unifying function:
+//       vl_kill_text(from, to) which would based on
+//       range call different functions??
+static void _vl_delete_one_char(void);
+
 bool is_word_ch(char c)
 {
     return isalpha(c) || isdigit(c) || (c == '_');
@@ -152,13 +158,7 @@ void vl_handle_insert(char c)
        if (vl_point > 0)
            vl_point--;
    } else if (c == '\b' || c == 127) {
-       if (vl_point > 0) {
-           memmove(/*dest=*/&vl_line_buffer[vl_point-1],
-                   /* src=*/&vl_line_buffer[vl_point],
-                   /*   n=*/vl_end - vl_point);
-           vl_end--;
-           vl_point--;
-       }
+       _vl_delete_one_char();
    } else {
        memmove(&vl_line_buffer[vl_point+1],
                &vl_line_buffer[vl_point],
@@ -166,6 +166,17 @@ void vl_handle_insert(char c)
        vl_line_buffer[vl_point++] = c;
        vl_end++;
    }
+}
+
+static void _vl_delete_one_char(void)
+{
+    if (vl_point > 0) {
+        memmove(/*dest=*/&vl_line_buffer[vl_point-1],
+                /* src=*/&vl_line_buffer[vl_point],
+                /*   n=*/vl_end - vl_point);
+        vl_end--;
+        vl_point--;
+    }
 }
 
 static void _vl_find_next_char(int direction, char c)
@@ -331,15 +342,8 @@ void vl_handle_normal(char c)
             if (_vl_last_searched_direction != '\0')
                 _vl_find_next_char(_vl_last_searched_direction, _vl_last_searched_char);
             break;
-        case 'X': {
-            if (vl_point > 0) {
-                memmove(/*dest=*/&vl_line_buffer[vl_point-1],
-                        /* src=*/&vl_line_buffer[vl_point],
-                        /*   n=*/vl_end - vl_point);
-                vl_end--;
-                vl_point--;
-            }
-        }
+
+        case 'X': _vl_delete_one_char();
             break;
         case 'x':
             // should work like this
