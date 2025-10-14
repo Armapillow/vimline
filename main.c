@@ -291,6 +291,8 @@ void vl_handle_normal(char c)
         case 'i':
             vl_mode = INSERT;
             break;
+
+
         case 'h':
             if (vl_point > 0) vl_point--;
             break;
@@ -307,6 +309,8 @@ void vl_handle_normal(char c)
         case '$':
             vl_point = vl_end-1;
             break;
+
+
         case 'W': _vl_move_fWORD();
             break;
         case 'w': _vl_move_fword();
@@ -319,6 +323,8 @@ void vl_handle_normal(char c)
             break;
         case 'E': _vl_move_eWORD();
             break;
+
+
         case 'f':
             // foo, bar, tool, small!
             // ^  ^    ^     ^       l
@@ -342,6 +348,7 @@ void vl_handle_normal(char c)
             if (_vl_last_searched_direction != '\0')
                 _vl_find_next_char(_vl_last_searched_direction, _vl_last_searched_char);
             break;
+
 
         case 'X': _vl_delete_one_char();
             break;
