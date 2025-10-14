@@ -292,6 +292,10 @@ void vl_handle_normal(char c)
 
             _vl_find_next_char(LEFT, c);
             break;
+        case ';':
+            if (_vl_last_searched_direction != '\0')
+                _vl_find_next_char(_vl_last_searched_direction, _vl_last_searched_char);
+            break;
         case 'X': {
             if (vl_point > 0) {
                 memmove(/*dest=*/&vl_line_buffer[vl_point-1],
@@ -316,10 +320,6 @@ void vl_handle_normal(char c)
                 if (vl_point < 0)
                     vl_point = 0;
             }
-            break;
-        case ';':
-            if (_vl_last_searched_direction != '\0')
-                _vl_find_next_char(_vl_last_searched_direction, _vl_last_searched_char);
             break;
     }
 }
