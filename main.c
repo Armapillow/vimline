@@ -22,6 +22,14 @@ static int vl_point         = 0; // logical cursor position
 const char *vl_cursor_bar   = "\033[6 q";
 const char *vl_cursor_block = "\033[2 q";
 
+// XXX: Maybe function should take paramaters (int, int)
+typedef void (*vl_motion_func)(void);
+
+typedef struct {
+    char key;
+    vl_motion_func func;
+} MotionMap;
+
 typedef enum {
     INSERT = 0,
     NORMAL,
@@ -43,6 +51,7 @@ void vl_putc(const char c);
 void vl_puts(const char *s);
 void vl_handle_insert(char c);
 void vl_handle_normal(char c);
+void vl_do_movement(int count, char key);
 
 // Search: 'f' and 'F'
 static char         _vl_last_searched_char = '\0';
@@ -65,6 +74,24 @@ static void _vl_move_eWORD(void);
 //       vl_kill_text(from, to) which would based on
 //       range call different functions??
 static void _vl_delete_one_char(void);
+static void _vl_delete_under_cursor(void);
+
+// TODO: should be 127/128 characters, so instead of
+//       iterating through it, we can just call
+//       vl_motion_table[key].func() in vl_do_movement.
+//       But what about CTRL_w and other CTRL movements.
+// Motion table:
+MotionMap vl_motion_table[] = {
+    { 'w', _vl_move_fword },
+    { 'W', _vl_move_fWORD },
+    { 'b', _vl_move_bword },
+    { 'B', _vl_move_bWORD },
+    { 'e', _vl_move_eword },
+    { 'E', _vl_move_eWORD },
+
+    { 'X', _vl_delete_one_char },
+    { 'x', _vl_delete_under_cursor },
+};
 
 bool is_word_ch(char c)
 {
@@ -151,6 +178,18 @@ void vl_deinit(void)
     vl_line_buffer[vl_end] = '\0';
 }
 
+void vl_do_movement(int count, char key)
+{
+    int size = sizeof(vl_motion_table)/sizeof(MotionMap);
+    for (int i = 0; i < size; i++) {
+        if (vl_motion_table[i].key == key) {
+            for (int j = 0; j < count; j++)
+                vl_motion_table[i].func();
+        }
+
+    }
+}
+
 void vl_handle_insert(char c)
 {
    if (c == '\033') {
@@ -176,6 +215,23 @@ static void _vl_delete_one_char(void)
                 /*   n=*/vl_end - vl_point);
         vl_end--;
         vl_point--;
+    }
+}
+
+static void _vl_delete_under_cursor(void)
+{
+    // should work like this
+    // abcde$ -> abcd$ -> abc$
+    //     ^        ^       ^
+    if (vl_point >= 0 && vl_point < vl_end) {
+        memmove(/*dest=*/&vl_line_buffer[vl_point],
+                /* src=*/&vl_line_buffer[vl_point+1],
+                /*   n=*/vl_end - vl_point);
+        vl_end--;
+        if (vl_point == vl_end)
+            vl_point--;
+        if (vl_point < 0)
+            vl_point = 0;
     }
 }
 
@@ -310,18 +366,17 @@ void vl_handle_normal(char c)
             vl_point = vl_end-1;
             break;
 
+        case '1': case '2': case '3':
+        case '4': case '5': case '6':
+        case '7': case '8': case '9': {
+            int count = c - '0';
+            char ch = '\0';
+            while (isdigit(ch = vl_getc()))
+                count = count*10 + (ch - '0');
 
-        case 'W': _vl_move_fWORD();
-            break;
-        case 'w': _vl_move_fword();
-            break;
-        case 'b': _vl_move_bword();
-            break;
-        case 'B': _vl_move_bWORD();
-            break;
-        case 'e': _vl_move_eword();
-            break;
-        case 'E': _vl_move_eWORD();
+            vl_do_movement(count, ch);
+
+        }
             break;
 
 
@@ -354,23 +409,10 @@ void vl_handle_normal(char c)
             break;
 
 
-        case 'X': _vl_delete_one_char();
+        default: {
+            vl_do_movement(1, c);
             break;
-        case 'x':
-            // should work like this
-            // abcde$ -> abcd$ -> abc$
-            //     ^        ^       ^
-            if (vl_point >= 0 && vl_point < vl_end) {
-                memmove(/*dest=*/&vl_line_buffer[vl_point],
-                        /* src=*/&vl_line_buffer[vl_point+1],
-                        /*   n=*/vl_end - vl_point);
-                vl_end--;
-                if (vl_point == vl_end)
-                    vl_point--;
-                if (vl_point < 0)
-                    vl_point = 0;
-            }
-            break;
+        }
     }
 }
 
