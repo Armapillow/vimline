@@ -23,7 +23,7 @@ const char *vl_cursor_bar   = "\033[6 q";
 const char *vl_cursor_block = "\033[2 q";
 
 // XXX: Maybe function should take paramaters (int, int)
-typedef void (*vl_motion_func)(void);
+typedef void (*vl_motion_func)(int);
 
 typedef struct {
     char key;
@@ -57,24 +57,25 @@ void vl_do_movement(int count, char key);
 static char         _vl_last_searched_char = '\0';
 static void         _vl_find_next_char(int direction, char c);
 static vl_direction _vl_last_searched_direction = 0;
+static void         vl_char_search(int key);
 
 // Forward and backward movement ('w', 'W', 'b', 'e', 'E')
 // TODO: maybe return value:
 //       for example: "cw" -> pos = _vl_move_fword();
 //       delete from vl_point to pos
-static void _vl_move_fWORD(void);
-static void _vl_move_fword(void);
-static void _vl_move_bword(void);
-static void _vl_move_bWORD(void);
-static void _vl_move_eword(void);
-static void _vl_move_eWORD(void);
+static void _vl_move_fWORD(int ignore);
+static void _vl_move_fword(int ignore);
+static void _vl_move_bword(int ignore);
+static void _vl_move_bWORD(int ignore);
+static void _vl_move_eword(int ignore);
+static void _vl_move_eWORD(int ignore);
 
 // Delete operations
 // TODO: maybe we should have one unifying function:
 //       vl_kill_text(from, to) which would based on
 //       range call different functions??
-static void _vl_delete_one_char(void);
-static void _vl_delete_under_cursor(void);
+static void _vl_delete_one_char(int step);
+static void _vl_delete_under_cursor(int step);
 
 // TODO: should be 127/128 characters, so instead of
 //       iterating through it, we can just call
@@ -91,6 +92,11 @@ MotionMap vl_motion_table[] = {
 
     { 'X', _vl_delete_one_char },
     { 'x', _vl_delete_under_cursor },
+
+    { 'f', vl_char_search },
+    { 'F', vl_char_search },
+    { ';', vl_char_search },
+    { ',', vl_char_search },
 };
 
 bool is_word_ch(char c)
@@ -184,9 +190,38 @@ void vl_do_movement(int count, char key)
     for (int i = 0; i < size; i++) {
         if (vl_motion_table[i].key == key) {
             for (int j = 0; j < count; j++)
-                vl_motion_table[i].func();
+                vl_motion_table[i].func(key);
         }
 
+    }
+}
+
+static void vl_char_search(int key)
+{
+    // foo, bar, tool, small!
+    // ^  ^    ^     ^       l
+    //               p
+    //               s      ^
+    // find: ',' -> '!'
+    int c;
+    if (key == 'f') {
+        c = vl_getc();
+        _vl_last_searched_char = c;
+        _vl_last_searched_direction = RIGHT;
+
+        _vl_find_next_char(RIGHT, c);
+    } else if (key == 'F') {
+        c = vl_getc();
+        _vl_last_searched_char = c;
+        _vl_last_searched_direction = LEFT;
+
+        _vl_find_next_char(LEFT, c);
+    } else if (key == ';' || key == ',') {
+        if (_vl_last_searched_direction != '\0') {
+            vl_direction dir = (key == ';') ?  _vl_last_searched_direction
+                : -_vl_last_searched_direction;
+            _vl_find_next_char(dir, _vl_last_searched_char);
+        }
     }
 }
 
@@ -197,7 +232,7 @@ void vl_handle_insert(char c)
        if (vl_point > 0)
            vl_point--;
    } else if (c == '\b' || c == 127) {
-       _vl_delete_one_char();
+       _vl_delete_one_char(1);
    } else {
        memmove(&vl_line_buffer[vl_point+1],
                &vl_line_buffer[vl_point],
@@ -207,7 +242,7 @@ void vl_handle_insert(char c)
    }
 }
 
-static void _vl_delete_one_char(void)
+static void _vl_delete_one_char(int step)
 {
     if (vl_point > 0) {
         memmove(/*dest=*/&vl_line_buffer[vl_point-1],
@@ -218,7 +253,7 @@ static void _vl_delete_one_char(void)
     }
 }
 
-static void _vl_delete_under_cursor(void)
+static void _vl_delete_under_cursor(int step)
 {
     // should work like this
     // abcde$ -> abcd$ -> abc$
@@ -260,7 +295,7 @@ static void _vl_find_next_char(int direction, char c)
         vl_point = saved;
 }
 
-static void _vl_move_fWORD(void)
+static void _vl_move_fWORD(int ignore)
 {
     // abcde abcde
     // ^.....^...^
@@ -268,7 +303,7 @@ static void _vl_move_fWORD(void)
     while (vl_point < vl_end-1 &&  isspace(vl_line_buffer[vl_point])) vl_point++;
 }
 
-static void _vl_move_fword(void)
+static void _vl_move_fword(int ignore)
 {
     // w_oord; w_w_98
     // ^.....^.^
@@ -287,7 +322,7 @@ static void _vl_move_fword(void)
     }
 }
 
-static void _vl_move_bword(void)
+static void _vl_move_bword(int ignore)
 {
     if (vl_point > 0) {
         while (isspace(vl_line_buffer[vl_point-1]))
@@ -303,7 +338,7 @@ static void _vl_move_bword(void)
     }
 }
 
-static void _vl_move_eword(void)
+static void _vl_move_eword(int ignore)
 {
     // abcdef -> abcdef
     // ^              ^
@@ -321,7 +356,7 @@ static void _vl_move_eword(void)
     }
 }
 
-static void _vl_move_eWORD(void)
+static void _vl_move_eWORD(int ignore)
 {
     // abcde abcde beef
     // ^...^  or  ^...^
@@ -329,7 +364,7 @@ static void _vl_move_eWORD(void)
     while (vl_point < vl_end-1 && !isspace(vl_line_buffer[vl_point+1])) vl_point++;
 }
 
-static void _vl_move_bWORD(void)
+static void _vl_move_bWORD(int ignore)
 {
     // abcde abcde
     //      .^
@@ -376,38 +411,7 @@ void vl_handle_normal(char c)
 
             vl_do_movement(count, ch);
 
-        }
-            break;
-
-
-        case 'f':
-            // foo, bar, tool, small!
-            // ^  ^    ^     ^       l
-            //               p
-            //               s      ^
-            // find: ',' -> '!'
-            c = vl_getc();
-            _vl_last_searched_char = c;
-            _vl_last_searched_direction = RIGHT;
-
-            _vl_find_next_char(RIGHT, c);
-            break;
-        case 'F':
-            c = vl_getc();
-            _vl_last_searched_char = c;
-            _vl_last_searched_direction = LEFT;
-
-            _vl_find_next_char(LEFT, c);
-            break;
-        case ';':
-        case ',':
-            if (_vl_last_searched_direction != '\0') {
-                vl_direction dir = (c == ';') ?  _vl_last_searched_direction
-                                              : -_vl_last_searched_direction;
-                _vl_find_next_char(dir, _vl_last_searched_char);
-            }
-            break;
-
+        } break;
 
         default: {
             vl_do_movement(1, c);
