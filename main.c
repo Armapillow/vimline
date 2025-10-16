@@ -70,6 +70,15 @@ static void _vl_move_bWORD(int ignore);
 static void _vl_move_eword(int ignore);
 static void _vl_move_eWORD(int ignore);
 
+static void vl_backward_char(int ignore);
+static void vl_forward_char(int ignore);
+static void vl_beg_of_line(int ignore);
+static void vl_end_of_line(int ignore);
+static void vl_beg_non_space(int ignore);
+
+static void vl_insert_mode(int ignore);
+static void vl_append_mode(int ignore);
+
 // Delete operations
 // TODO: maybe we should have one unifying function:
 //       vl_kill_text(from, to) which would based on
@@ -97,6 +106,15 @@ MotionMap vl_motion_table[] = {
     { 'F', vl_char_search },
     { ';', vl_char_search },
     { ',', vl_char_search },
+
+    { 'h', vl_backward_char },
+    { 'l', vl_forward_char  },
+    { '0', vl_beg_of_line   },
+    { '$', vl_end_of_line   },
+    { '_', vl_beg_non_space },
+
+    { 'a', vl_append_mode },
+    { 'i', vl_insert_mode },
 };
 
 bool is_word_ch(char c)
@@ -225,6 +243,19 @@ static void vl_char_search(int key)
     }
 }
 
+static void vl_insert_mode(int ignore)
+{
+    vl_mode = INSERT;
+}
+
+static void vl_append_mode(int ignore)
+{
+    if (/*vl_point >= 0 &&*/ vl_point < vl_end)
+        vl_point++;
+
+    vl_insert_mode(ignore);
+}
+
 void vl_handle_insert(char c)
 {
    if (c == '\033') {
@@ -240,6 +271,35 @@ void vl_handle_insert(char c)
        vl_line_buffer[vl_point++] = c;
        vl_end++;
    }
+}
+
+static void vl_backward_char(int ignore)
+{
+    if (vl_point > 0)
+        vl_point--;
+}
+
+static void vl_forward_char(int ignore)
+{
+    vl_point++;
+    if (vl_point >= vl_end)
+        vl_point = vl_end-1;
+}
+
+static void vl_beg_of_line(int ignore)
+{
+    vl_point = 0;
+}
+
+static void vl_beg_non_space(int ignore)
+{
+    vl_point = 0;
+    while (isspace(vl_line_buffer[vl_point])) vl_point++;
+}
+
+static void vl_end_of_line(int ignore)
+{
+    vl_point = vl_end-1;
 }
 
 static void _vl_delete_one_char(int step)
@@ -375,32 +435,6 @@ static void _vl_move_bWORD(int ignore)
 void vl_handle_normal(char c)
 {
     switch (c) {
-        case 'a':
-            if (vl_point >= 0 && vl_point < vl_end)
-                vl_point++;
-            // fallthrough
-        case 'i':
-            vl_mode = INSERT;
-            break;
-
-
-        case 'h':
-            if (vl_point > 0) vl_point--;
-            break;
-        case 'l':
-            if (vl_point < vl_end-1) vl_point++;
-            break;
-        case '0':
-            vl_point = 0;
-            break;
-        case '_':
-            vl_point = 0;
-            while (isspace(vl_line_buffer[vl_point])) vl_point++;
-            break;
-        case '$':
-            vl_point = vl_end-1;
-            break;
-
         case '1': case '2': case '3':
         case '4': case '5': case '6':
         case '7': case '8': case '9': {
