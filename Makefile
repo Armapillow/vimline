@@ -3,6 +3,7 @@ CFLAGS	= -Wall \
 	  -std=c99   \
 	  -Wpedantic \
 	  -Wextra    \
+	  -Wno-unused-parameter \
 	  -ggdb
 
 all: main
