@@ -447,6 +447,35 @@ void vl_handle_normal(char c)
 
         } break;
 
+        case 'C': {
+            char ignore = 'C';
+            int curr = vl_point;
+            vl_end_of_line(ignore); // it moves vl_point to the end of the line
+            //vl_kill_text(/*from=*/curr, /*to=*/vl_point);
+            memmove(/*dest=*/&vl_line_buffer[curr],
+                    /* src=*/&vl_line_buffer[vl_point],
+                    /*   n=*/vl_point - curr + 1);
+            vl_point = vl_end = curr;
+            vl_insert_mode(ignore);
+        } break;
+
+        case 'D': {
+            //     c    e
+            // 0123456789$
+            // abcdefghij$
+            //     ^
+            char ignore = 'D';
+            int curr = vl_point;
+            vl_end_of_line(ignore); // it moves vl_point to the end of the line
+            //vl_kill_text(/*from=*/curr, /*to=*/vl_point);
+            memmove(/*dest=*/&vl_line_buffer[curr],
+                    /* src=*/&vl_line_buffer[vl_point],
+                    /*   n=*/vl_point - curr + 1);
+            vl_point = curr-1;
+            vl_end = curr;
+
+        } break;
+
         default: {
             vl_do_movement(1, c);
             break;
