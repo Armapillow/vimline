@@ -447,6 +447,35 @@ void vl_handle_normal(char c)
 
         } break;
 
+        case 'd': {
+            char motion = vl_getc();
+            int start = vl_point;
+            int end = -1;
+
+            switch (motion) {
+                // TODO: support for numbers: d2w
+                // XXX: won't delete last character
+                case 'w':
+                    _vl_move_fword(c);
+                    end = vl_point;
+                    vl_point = start;
+                    break;
+                case 'W':
+                    _vl_move_fWORD(c); // TODO: end = _vl_move_fWORD(c);
+                    end = vl_point;
+                    vl_point = start;
+                    break;
+            }
+
+            if (end != -1) {
+                memmove(/*dest=*/&vl_line_buffer[start],
+                        /* src=*/&vl_line_buffer[end],
+                        /*   n=*/end - start);
+                vl_end -= (end-start);
+            }
+
+        } break;
+
         case 'C': {
             char ignore = 'C';
             int curr = vl_point;
